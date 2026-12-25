@@ -1,0 +1,4 @@
+{
+  "extend": "./shared.json",
+  "port": 8789
+}

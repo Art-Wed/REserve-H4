@@ -10,6 +10,7 @@ const { performance } = require('perf_hooks')
 const { pipeline, Duplex, Readable } = require('stream')
 const { promisify } = require('util')
 const zlib = require('zlib')
+const { createHash, randomBytes } = require('crypto')
 const factory = require('./core.js')
 module.exports = factory(
   createReadStream, readdir, readFile, stat,
@@ -22,5 +23,6 @@ module.exports = factory(
   performance,
   pipeline, Duplex, Readable,
   promisify,
-  zlib
+  zlib,
+  createHash, randomBytes
 )

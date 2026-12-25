@@ -1,0 +1,13 @@
+{
+  "hostname": "127.0.0.1",
+  "port": 8787,
+  "rate-limit": { "algorithm": "fixed-window", "limit": 100, "windowMs": 60000 },
+  "mappings": [
+    { "match": "/login", "rate-limit": { "limit": 3 } },
+    { "match": "/search", "rate-limit": { "algorithm": "sliding-window", "limit": 5 } },
+    { "match": "/burst", "rate-limit": { "algorithm": "token-bucket", "limit": 4, "windowMs": 10000 } },
+    { "match": "/slow", "rate-limit": { "algorithm": "concurrent", "limit": 1 } },
+    { "match": "/slow", "custom": "./slow.cjs" },
+    { "custom": ["OK"] }
+  ]
+}

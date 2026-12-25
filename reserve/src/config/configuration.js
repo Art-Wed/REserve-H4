@@ -1,6 +1,7 @@
 'use strict'
 
 const { readFile, stat, dirname, isAbsolute, join } = require('../node-api')
+const { prepare } = require('../rate-limit/settings')
 const jsonParse = require('../helpers/jsonParse')
 const IConfiguration = require('./iconfiguration')
 const checkMapping = require('./checkMapping')
@@ -23,6 +24,7 @@ const {
 } = require('../error')
 
 const defaultHandlers = [
+  require('../handlers/rate-limit'),
   require('../handlers/custom'),
   require('../handlers/file'),
   require('../handlers/status'),
@@ -139,6 +141,7 @@ async function checkProtocol (configuration) {
 }
 
 async function checkMappings (configuration) {
+  configuration.mappings = prepare(configuration, configuration.mappings)
   const configurationInterface = new IConfiguration(configuration)
   configuration[$configurationInterface] = configurationInterface
   for (const mapping of configuration.mappings) {

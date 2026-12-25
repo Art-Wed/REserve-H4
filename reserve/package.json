@@ -30,6 +30,9 @@
     "test:basic": "mocha && node tests/integration.mjs",
     "pretest": "npm run build:sources",
     "test": "standard && nyc mocha && node tests/integration.mjs && npm run test:types",
+    "test:h4": "node --test tests/h4/integration.cjs",
+    "demo:redis": "node src/cli.js --config tests/h4/shared.json,tests/h4/second.json",
+    "demo:h4": "node src/cli.js --config tests/h4/demo.json",
     "test:build": "node tests/integration.mjs dist && node tests/integration.mjs mock && node tests/integration.mjs mjs",
     "test:mutation": "stryker run",
     "lint": "standard --fix",
@@ -74,5 +77,8 @@
     "start-server-and-test": "^2.1.2",
     "terser": "^5.49.2",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "ioredis": "^5.11.1"
   }
 }

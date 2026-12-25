@@ -9,6 +9,7 @@ import { performance } from 'perf_hooks'
 import { pipeline, Duplex, Readable } from 'stream'
 import { promisify } from 'util'
 import zlib from 'zlib'
+import { createHash, randomBytes } from 'crypto'
 import factory from './core.js'
 const reserve = factory(
   createReadStream, readdir, readFile, stat,
@@ -21,7 +22,8 @@ const reserve = factory(
   performance,
   pipeline, Duplex, Readable,
   promisify,
-  zlib
+  zlib,
+  createHash, randomBytes
 )
 export default reserve
 export const {

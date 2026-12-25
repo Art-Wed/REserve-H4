@@ -309,9 +309,43 @@ declare module 'reserve' {
 
   type Listener = ExternalModule | ServerListener
 
-  type Mapping = BaseMapping | CustomMapping | FileMapping | StatusMapping | UrlMapping | UseMapping
+  interface RateLimitResult {
+    state: unknown
+    allowed: boolean
+    current: number
+    reset: boolean
+    wait: number
+  }
+
+  interface RateLimitStore {
+    update(key: string, ttlMs: number, change: (state: unknown, nowMs: number) => RateLimitResult): RateLimitResult | Promise<RateLimitResult>
+    close?(): void | Promise<void>
+  }
+
+  interface RateLimitOptions {
+    id?: string
+    algorithm?: 'fixed-window' | 'sliding-window' | 'token-bucket' | 'concurrent'
+    limit?: number
+    windowMs?: number
+    store?: 'memory' | 'redis' | ExternalModule | RateLimitStore
+    redisUrl?: string
+    prefix?: string
+    key?: string | string[]
+    whitelist?: (string | string[])[]
+    blacklist?: (string | string[])[]
+    warningAt?: number
+    onExceeded?: string
+    log?: boolean
+  }
+
+  interface RateLimitMapping extends BaseMapping {
+    'rate-limit': RateLimitOptions
+  }
+
+  type Mapping = RateLimitMapping | BaseMapping | CustomMapping | FileMapping | StatusMapping | UrlMapping | UseMapping
 
   interface Configuration {
+    'rate-limit'?: RateLimitOptions
     /** Used to set the host parameter when calling http(s) server's listen */
     hostname?: string
     /** Used to set the port parameter when calling http(s) server's listen, use 0 to automatically allocates a free port */
@@ -338,7 +372,21 @@ declare module 'reserve' {
   /** Validate configuration */
   function check (configuration: Configuration): Promise<Configuration>
 
+  type RateLimitEventName = 'rate-limit-exceeded' | 'rate-limit-update' | 'rate-limit-reset' | 'rate-limit-warning'
+
+  interface RateLimitEvent {
+    eventName: RateLimitEventName
+    id: number
+    key: string
+    reason: string
+    algorithm: string
+    limit: number
+    current: number
+    blocked: number
+  }
+
   type ServerEventName =
+    | RateLimitEventName
     /** Emitted after the HTTP(S) server is created and before it accepts requests */
     | 'created'
     /** The server is listening and ready to receive requests */
@@ -423,7 +471,9 @@ declare module 'reserve' {
     eventName: 'closed'
   } & ServerEventCommon
 
-  type ServerEvent<eventName = unknown> = eventName extends 'created'
+  type ServerEvent<eventName = unknown> = eventName extends RateLimitEventName
+    ? RateLimitEvent
+    : eventName extends 'created'
     ? ServerEventCreated
     : eventName extends 'ready'
       ? ServerEventReady
@@ -439,7 +489,7 @@ declare module 'reserve' {
                 ? ServerEventAborted
                 : eventName extends 'closed'
                   ? ServerEventClosed
-                  : ServerEventCreated | ServerEventReady | ServerEventIncoming | ServerEventError | ServerEventRedirecting | ServerEventRedirected | ServerEventAborted | ServerEventClosed
+                  : ServerEventCreated | ServerEventReady | ServerEventIncoming | ServerEventError | ServerEventRedirecting | ServerEventRedirected | ServerEventAborted | ServerEventClosed | RateLimitEvent
 
   type ServerListener<EventName = ServerEventName> = (event: ServerEvent<EventName>) => void
 

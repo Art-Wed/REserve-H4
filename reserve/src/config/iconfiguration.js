@@ -1,5 +1,6 @@
 'use strict'
 
+const { prepare } = require('../rate-limit/settings')
 const checkMapping = require('./checkMapping')
 const dispatcher = require('../dispatcher')
 const {
@@ -46,6 +47,7 @@ module.exports = class IConfiguration {
 
   async setMappings (mappings, request, timeout = 5000) {
     const configuration = this[$configuration]
+    mappings = prepare(configuration, mappings)
     await checkMappings(configuration, mappings)
     const configurationRequests = configuration[$configurationRequests]
     const contexts = Array.from(configurationRequests.contexts.values())

@@ -1,0 +1,15 @@
+{
+  "hostname": "127.0.0.1",
+  "port": 8788,
+  "rate-limit": {
+    "algorithm": "sliding-window",
+    "store": "redis",
+    "redisUrl": "redis://127.0.0.1:16379",
+    "prefix": "h4-demo",
+    "key": "header:X-API-Key",
+    "limit": 3,
+    "windowMs": 30000
+  },
+  "listeners": ["./metrics.cjs"],
+  "mappings": [{ "custom": ["OK"] }]
+}

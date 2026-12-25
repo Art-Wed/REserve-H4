@@ -1,6 +1,7 @@
 'use strict'
 
 const { $configurationRequests, $configurationClosed } = require('./symbols')
+const rateLimit = require('./handlers/rate-limit')
 const defer = require('./helpers/defer')
 
 module.exports = async (configuration, options) => {
@@ -24,4 +25,5 @@ module.exports = async (configuration, options) => {
       request.destroy()
     }
   }
+  await rateLimit.close(configuration)
 }

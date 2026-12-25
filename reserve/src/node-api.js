@@ -11,6 +11,7 @@ const { performance } = require('perf_hooks')
 const { pipeline, Duplex, Readable } = require('stream')
 const { promisify } = require('util')
 const zlib = require('zlib')
+const { createHash, randomBytes } = require('crypto')
 
 module.exports = {
   // fs
@@ -38,5 +39,7 @@ module.exports = {
   Duplex,
   Readable,
   // zlib
-  zlib
+  zlib,
+  createHash,
+  randomBytes
 }

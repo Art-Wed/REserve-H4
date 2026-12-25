@@ -4,6 +4,8 @@
 
 # REserve
 
+**H4** — [Rate limiting](H4.md) · [Test results](H4-TESTS.md)
+
 ## 📚 Documentation
 
 The project is a monorepo aggregating :
