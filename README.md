@@ -4,17 +4,129 @@
 
 # REserve
 
-**H4** — [Rate limiting](H4.md) · [Test results](H4-TESTS.md)
+В учебной версии **H4** HTTP-сервер REserve ограничивает частоту запросов и число одновременных обращений. Все четыре алгоритма можно попробовать локально без Docker. Redis нужен для демонстрации общего лимита на двух серверах и полного набора тестов H4.
 
-## 📚 Documentation
+[Настройки и примеры H4](H4.md) · [Тесты и результаты](H4-TESTS.md) · [Исходный проект REserve](https://github.com/ArnaudBuchholz/reserve)
 
-The project is a monorepo aggregating :
-* [REserve project](reserve/README.md),
-* [Documentation](docs/README.md),
-* [Samples](samples/README.md),
-* Custom [plugins](plugins/README.md).
+## Установка с нуля на Windows
 
-## 💿 How to install
+### 1. Установите программы
 
-* REserve works with [Node.js](https://nodejs.org/en/download/) >= 12.22.2
-* Clone the [project](https://github.com/ArnaudBuchholz/reserve) and run `npm install`
+| Программа | Когда нужна |
+| --- | --- |
+| [Node.js 24 LTS](https://nodejs.org/en/download) | Для запуска сервера. Выберите установщик Windows `.msi` и оставьте включённой установку npm. Проект проверен с Node.js 24 и npm 11. |
+| [Git for Windows](https://git-scm.com/downloads/win) | Для скачивания проекта командой `git clone`. Тест HTTPS также использует OpenSSL из комплекта Git. |
+| [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) | Для Redis. Установите с поддержкой Linux-контейнеров. Docker Compose входит в комплект, образ Redis загрузится при первом запуске. |
+
+После установки откройте новое окно PowerShell и проверьте версии командой `node --version`, затем `npm.cmd --version`. Если установили Git, выполните `git --version`.
+
+### 2. Скачайте проект
+
+В PowerShell перейдите в папку, где хотите разместить проект. Для доступа к закрытому репозиторию войдите в аккаунт GitHub, которому владелец предоставил доступ.
+
+```powershell
+git clone https://github.com/Art-Wed/REserve-H4.git
+Set-Location REserve-H4
+```
+
+**Вариант без Git.** Скачайте архив через **Code → Download ZIP** на [странице проекта](https://github.com/Art-Wed/REserve-H4) или получите его у владельца. Распакуйте архив и откройте PowerShell в папке, где лежат `compose.yaml`, `package-lock.json` и подпапка `reserve`. Это корень проекта.
+
+### 3. Установите зависимости и соберите сервер
+
+Выполните команды по очереди. Для загрузки библиотек нужен интернет. Если команда завершилась ошибкой, сначала устраните её.
+
+```powershell
+npm.cmd ci --no-audit --no-fund
+Set-Location reserve
+npm.cmd run build
+```
+
+Зависимости устанавливаются в корне проекта. Команды запуска и тесты сервера находятся в подпапке `reserve`. При следующих запусках с теми же файлами можно сразу открыть PowerShell в `reserve`.
+
+## Первый запуск и проверка лимита
+
+**В первом окне** из папки `reserve` запустите сервер со счётчиками в памяти.
+
+```powershell
+npm.cmd run demo:h4
+```
+
+Дождитесь строки `Server running at http://127.0.0.1:8787/`. Оставьте окно открытым, пока сервер принимает запросы.
+
+**Во втором окне** PowerShell из любой папки отправьте четыре запроса подряд.
+
+```powershell
+1..4 | ForEach-Object { curl.exe -sS -i http://127.0.0.1:8787/login }
+```
+
+Для нового счётчика в пределах одной календарной минуты ожидаются **200, 200, 200, 429**. Четвёртый ответ содержит заголовок `Retry-After` с числом секунд до следующей минуты. Если во время проверки сменилась минута, дождитесь начала следующей и повторите серию. Чтобы остановить сервер, нажмите **Ctrl+C** в первом окне.
+
+В [demo.json](reserve/tests/h4/demo.json) настроены четыре пути для запросов с одного IP-адреса.
+
+| Путь | Что проверяет сервер |
+| --- | --- |
+| `/login` | До 3 запросов за календарную минуту |
+| `/search` | До 5 запросов за последние 60 секунд |
+| `/burst` | Запас до 4 токенов, каждый запрос расходует один, за 10 секунд восстанавливаются 4 |
+| `/slow` | Один активный запрос. Первый длится около двух секунд, второй в это время получает 429 |
+
+## Два сервера с общим Redis
+
+Запустите Docker Desktop и дождитесь его готовности. В первом окне после остановки демо перейдите из `reserve` в корень проекта и запустите Redis.
+
+```powershell
+Set-Location ..
+docker compose up -d --wait
+docker compose ps
+```
+
+Когда состояние Redis станет `healthy`, его можно использовать по адресу `127.0.0.1:16379`. Запустите оба сервера REserve.
+
+```powershell
+Set-Location reserve
+npm.cmd run demo:redis
+```
+
+Во втором окне выполните серию за 30 секунд. Первые два запроса пойдут на порт 8788, следующие два — на 8789.
+
+```powershell
+8788, 8788, 8789, 8789 | ForEach-Object {
+  curl.exe -sS -i -H "X-API-Key: alpha" "http://127.0.0.1:$_/"
+}
+curl.exe -sS -i -H "X-API-Key: beta" http://127.0.0.1:8789/
+```
+
+Для учебного ключа `alpha` оба сервера расходуют общий лимит. Ожидаются **200, 200, 200, 429**. У `beta` отдельный счётчик, поэтому последний запрос получит **200**. Перед повтором подождите 30 секунд.
+
+Остановите серверы сочетанием **Ctrl+C** в первом окне. Если планируете запускать тесты H4, оставьте Redis включённым до их завершения.
+
+## Проверка и остановка
+
+Для быстрой проверки H4 без Docker выполните в папке `reserve` команду `npm.cmd run mocha -- --grep H4`.
+
+Для полной проверки нужны Redis, Git for Windows с OpenSSL, свободный порт 5000 и доступ к внешним сайтам. Выполняйте команды из `reserve` по очереди.
+
+```powershell
+npm.cmd test
+npm.cmd run build
+npm.cmd run test:build
+npm.cmd run test:h4
+$env:H4_DIST = '1'
+try { npm.cmd run test:h4 } finally { Remove-Item Env:H4_DIST }
+```
+
+Последний запуск повторяет те же сценарии H4 на собранной версии. [Результаты контрольного прогона и описание сценариев](H4-TESTS.md).
+
+Если запускали Redis для демонстрации или тестов, из папки `reserve` вернитесь в корень проекта и остановите контейнер.
+
+```powershell
+Set-Location ..
+docker compose stop
+```
+
+## Документация исходного REserve
+
+* [Описание сервера](reserve/README.md)
+* [Документация](docs/README.md)
+* [Примеры](samples/README.md)
+* Плагины [cache](plugins/cache/README.md) и [ui5](plugins/ui5/README.md)
